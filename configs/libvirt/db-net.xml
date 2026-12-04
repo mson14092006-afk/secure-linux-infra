@@ -1,0 +1,7 @@
+<network>
+  <name>db-net</name>
+  <uuid>acdc930d-8bd5-4b79-ba18-7af53b4d21f6</uuid>
+  <bridge name='virbr7' stp='on' delay='0'/>
+  <mac address='52:54:00:f8:34:e8'/>
+  <domain name='db-net'/>
+</network>
