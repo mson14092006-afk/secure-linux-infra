@@ -2,6 +2,17 @@
 
 ## 1. Project Overview
 
+This project focuses on building a secure Linux infrastructure using KVM virtualization, consisting of a Web Server, a Database Server, and an OPNsense Firewall. The infrastructure implements network segmentation, traffic filtering, and layered security to minimize unauthorized access.
+
+### Project Objectives
+
+- Deploy Web and Database Servers on Linux.
+- Implement network segmentation using OPNsense.
+- Enforce firewall policies based on the principle of least privilege.
+- Apply defense in depth using OPNsense and UFW.
+- Analyze network traffic using Wireshark and tcpdump.
+- Develop practical skills in system administration, network security, and troubleshooting.
+
 ## 2. Network Topology
 
 ![OPNsense network topology](docs/images/network-topology.svg)
@@ -175,3 +186,74 @@ From the web server, confirm that the application role can connect and run a que
 ```bash
 psql -h 172.16.20.200 -U hotel -d hotel -c 'SELECT 1;'
 ```
+
+### 4.3 TCP Connection Timeout – Host to Web Server
+
+**Error**
+
+- HTTP requests from the local host to the web server timed out.
+- The TCP three-way handshake failed to complete.
+
+**Troubleshooting**
+
+1. On the local host, check that the route to the web server uses the OPNsense WAN IP as its next hop.
+
+   ```bash
+   ip route get 172.16.10.100
+   ```
+
+2. On OPNsense, capture HTTP traffic on the WAN interface.
+
+   ```bash
+   tcpdump -ni vtnet0 'host 172.16.10.100 and tcp port 80'
+   ```
+
+   The capture showed repeated TCP SYN packets (`Flags [S]`) without a SYN-ACK response.
+
+   ![WAN packet capture showing repeated SYN packets to the web server on TCP port 80](docs/images/http-timeout-syn.png)
+
+3. In OPNsense, open **Firewall → Log Files → Live View**. Check for `Block private networks from WAN` and `Default deny / state violation rule` entries.
+
+   ![OPNsense WAN log showing HTTP traffic blocked by the default deny rule](docs/images/http-firewall-deny.png)
+
+**Root cause**
+
+- The local host did not have the correct route to the web subnet.
+- The WAN interface blocked traffic from private networks, including the lab host.
+- The inbound WAN rules did not allow HTTP from the local host to the web server.
+
+**Resolution**
+
+On the local host, add the route using the OPNsense WAN address as the next hop.
+
+```bash
+sudo ip route add 172.16.10.0/24 via <OPNSENSE_WAN_IP>
+```
+
+Clear **Block private networks** on the OPNsense WAN interface because this lab's WAN uses a private virtual network. Add and apply an inbound firewall rule for HTTP.
+
+| Parameter | Value |
+| --- | --- |
+| Interface | WAN |
+| Direction | In |
+| Action | Pass |
+| Protocol | TCP |
+| Source | Local host IP (`192.168.122.1`) |
+| Destination | Web server (`172.16.10.100`) |
+| Destination port | `80` |
+
+**Verification**
+
+On the local host, verify the route, test the TCP connection, and check for an HTTP response.
+
+```bash
+ip route get 172.16.10.100
+nc -vz 172.16.10.100 80
+curl -v http://172.16.10.100
+```
+
+In OPNsense Live View, look for a `pass` entry for TCP port `80` on WAN. Repeat the WAN capture and confirm that the SYN, SYN-ACK, and ACK packets are all present.
+
+![OPNsense firewall log showing allowed web-to-database traffic on TCP port 5432](docs/images/http-firewall-pass.png)
+
+The `pass` screenshot shows a separate web-to-PostgreSQL flow on TCP port `5432`. It illustrates how allowed traffic appears in Live View. [Source screenshots in Linux Admin](https://app.notion.com/p/Linux-Admin-41aa00c39f0e8039b42bf99ffc8b2467).
