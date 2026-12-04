@@ -1,0 +1,5 @@
+<network>
+  <name>web-net</name>  <bridge name='virbr6' stp='on' delay='0'/>
+  <mac address='52:54:00:4f:60:32'/>
+  <domain name='web-net'/>
+</network>

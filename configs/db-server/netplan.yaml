@@ -1,0 +1,10 @@
+network:
+  version: 2
+  ethernets:
+    enp1s0:
+      dhcp4: no
+      addresses:
+        - 172.16.20.200/24
+      routes:
+        - to: default
+          via: 172.16.20.1
