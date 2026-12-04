@@ -103,8 +103,6 @@ See the [interface assignments](configs/opnsense/interfaces.md) and [firewall ru
 
 ![Application log and psql both show Connection refused on PostgreSQL port 5432](docs/images/postgresql-connection-refused.png)
 
-[Incident screenshot from Linux Admin, item 2](https://app.notion.com/p/Linux-Admin-41aa00c39f0e8039b42bf99ffc8b2467#41ea00c39f0e8047a991fafcb71cab22). The screenshot shows the address used during the incident. The current DB address in this lab is `172.16.20.200`.
-
 **Troubleshooting**
 
 Check the PostgreSQL listener on the DB server.
@@ -255,5 +253,3 @@ curl -v http://172.16.10.100
 In OPNsense Live View, look for a `pass` entry for TCP port `80` on WAN. Repeat the WAN capture and confirm that the SYN, SYN-ACK, and ACK packets are all present.
 
 ![OPNsense firewall log showing allowed web-to-database traffic on TCP port 5432](docs/images/http-firewall-pass.png)
-
-The `pass` screenshot shows a separate web-to-PostgreSQL flow on TCP port `5432`. It illustrates how allowed traffic appears in Live View. [Source screenshots in Linux Admin](https://app.notion.com/p/Linux-Admin-41aa00c39f0e8039b42bf99ffc8b2467).
