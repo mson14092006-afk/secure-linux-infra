@@ -82,3 +82,96 @@ See the [interface assignments](configs/opnsense/interfaces.md) and [firewall ru
 - Check HTTP: `curl -i http://172.16.10.100/`.
 
 ## 4. Troubleshooting Diary
+
+### 4.1 PostgreSQL Connection Refused
+
+**Error**
+
+- The web server received `Connection refused` when connecting to PostgreSQL on TCP port `5432`.
+- `hotel.service` failed to start.
+
+![Application log and psql both show Connection refused on PostgreSQL port 5432](docs/images/postgresql-connection-refused.png)
+
+[Incident screenshot from Linux Admin, item 2](https://app.notion.com/p/Linux-Admin-41aa00c39f0e8039b42bf99ffc8b2467#41ea00c39f0e8047a991fafcb71cab22). The screenshot shows the address used during the incident. The current DB address in this lab is `172.16.20.200`.
+
+**Troubleshooting**
+
+Check the PostgreSQL listener on the DB server.
+
+```bash
+sudo ss -ltnp 'sport = :5432'
+```
+
+**Root cause**
+
+PostgreSQL was listening only on `127.0.0.1:5432`, so the web server could not connect remotely.
+
+**Resolution**
+
+Update `postgresql.conf` to listen on loopback and the DB server's lab interface, as shown in the [repository configuration](configs/db-server/postgressql.conf).
+
+```ini
+listen_addresses = 'localhost, 172.16.20.200'
+```
+
+Restart PostgreSQL on the DB server.
+
+```bash
+sudo systemctl restart postgresql
+```
+
+**Verification**
+
+On the DB server, check that `172.16.20.200:5432` is listening.
+
+```bash
+sudo ss -ltnp 'sport = :5432'
+```
+
+From the web server, confirm TCP connectivity to the DB server.
+
+```bash
+nc -vz 172.16.20.200 5432
+```
+
+### 4.2 PostgreSQL Client Authentication Failure
+
+**Error**
+
+```text
+FATAL: no pg_hba.conf entry for host ...
+```
+
+**Troubleshooting**
+
+Check the PostgreSQL logs, identify the web server's source IP from the error, and inspect the rules in `pg_hba.conf`.
+
+```bash
+sudo journalctl -u postgresql
+```
+
+**Root cause**
+
+No PostgreSQL client authentication rule matched the web server's IP address, database, and role.
+
+**Resolution**
+
+Add the [rule for the web server](configs/db-server/pg_hba.conf) to `pg_hba.conf`.
+
+```conf
+host    hotel    hotel    172.16.10.100/32    scram-sha-256
+```
+
+Reload PostgreSQL on the DB server.
+
+```bash
+sudo systemctl reload postgresql
+```
+
+**Verification**
+
+From the web server, confirm that the application role can connect and run a query.
+
+```bash
+psql -h 172.16.20.200 -U hotel -d hotel -c 'SELECT 1;'
+```
